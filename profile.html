@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Profile — EPICO</title>
+<meta name="monetag" content="ff0251e65f737552b0d8a27f6bbc3d9d">
+<link rel="stylesheet" href="style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2322c55e'/><text x='50' y='70' font-size='60' font-family='Arial' font-weight='800' fill='white' text-anchor='middle'>E</text></svg>" />
+</head>
+<body>
+
+<!-- ================= TOP BAR ================= -->
+<header class="top-bar">
+  <div class="wrap top-bar-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      <span class="brand-text">EPICO<span class="dot">.</span></span>
+    </a>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
+  </div>
+</header>
+
+<!-- ================= DRAWER ================= -->
+<div class="drawer-overlay" id="drawerOverlay"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-header">
+    <span style="font-weight:800;font-size:18px;">Menu</span>
+    <button class="close-btn" id="closeDrawer">✕</button>
+  </div>
+  <div class="drawer-section">
+    <h4>Appearance</h4>
+    <div class="theme-switch" id="themeSwitcher">
+      <button class="theme-btn" data-theme="snow">❄️</button>
+      <button class="theme-btn active" data-theme="dark">🌙</button>
+      <button class="theme-btn" data-theme="light">☀️</button>
+    </div>
+  </div>
+  <div class="drawer-section" id="userActions"></div>
+</div>
+
+<!-- ================= MAIN CONTENT ================= -->
+<main class="wrap" style="padding-top:20px; padding-bottom:80px;">
+  <div id="profileRoot"><div class="skeleton" style="height:300px;"></div></div>
+</main>
+
+<!-- ================= BOTTOM NAVIGATION ================= -->
+<nav class="bottom-nav">
+  <a href="index.html" class="nav-item"><span class="ico">🏠</span><span>Home</span></a>
+  <a href="index.html#categories" class="nav-item"><span class="ico">🗂️</span><span>Categories</span></a>
+  <a href="resources.html" class="nav-item"><span class="ico">🔍</span><span>Explore</span></a>
+  <a href="profile.html" class="nav-item active"><span class="ico">👤</span><span>Profile</span></a>
+</nav>
+
+<div id="toastWrap" class="toast-wrap"></div>
+
+<script type="module">
+  import { auth, ADMIN_EMAIL } from "./firebase-config.js";
+  import { initShell, toast, doSignOut, escapeHtml } from "./app.js";
+  import { onAuthStateChanged, updateProfile, updatePassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+  initShell();
+  const root = document.getElementById("profileRoot");
+
+  onAuthStateChanged(auth, (user) => {
+    if (!user) {
+      root.innerHTML = `
+        <div class="empty" style="padding:40px 20px;">
+          <h2 style="font-size:20px; font-weight:800; margin-bottom:8px;">Not Signed In</h2>
+          <p style="margin-bottom:16px; color:var(--text-2);">Sign in to view your profile.</p>
+          <a class="btn btn-primary" href="login.html">Sign In</a>
+        </div>`;
+      return;
+    }
+    render(user);
+  });
+
+  function render(user) {
+    const isAdmin = user.email === ADMIN_EMAIL;
+    const createdAt = user.metadata?.creationTime ? new Date(user.metadata.creationTime).toLocaleDateString() : "—";
+    const avatar = user.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.displayName || user.email)}&background=22c55e&color=fff&size=128&bold=true`;
+
+    root.innerHTML = `
+      <div class="panel" style="text-align:center; margin-bottom:20px;">
+        <img src="${escapeHtml(avatar)}" alt="Avatar" style="width:72px; height:72px; border-radius:50%; border:2px solid var(--accent); margin:0 auto 12px;" />
+        <h1 style="font-size:20px; font-weight:800;">${escapeHtml(user.displayName || user.email.split("@")[0])}</h1>
+        <p style="color:var(--text-2); font-size:13px; margin-bottom:12px;">${escapeHtml(user.email)}</p>
+        ${isAdmin ? `<span style="display:inline-block; background:var(--warning); color:#000; font-size:11px; font-weight:800; padding:4px 10px; border-radius:99px; margin-bottom:12px;">👑 Admin</span>` : ""}
+        <div style="display:flex; gap:10px; justify-content:center; margin-top:12px;">
+          <button class="btn btn-danger btn-sm" id="signOutBtn">Sign Out</button>
+          ${isAdmin ? `<a class="btn btn-primary btn-sm" href="admin.html">⚡ Admin Panel</a>` : ""}
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <h2 style="font-size:16px; font-weight:800; margin-bottom:12px;">⚙️ Account Settings</h2>
+        
+        <form id="nameForm" style="margin-bottom:16px;">
+          <div class="form-group">
+            <label>Profile Name</label>
+            <div style="display:flex; gap:8px;">
+              <input id="displayNameInput" class="input" type="text" value="${escapeHtml(user.displayName || "")}" placeholder="Set a display name" />
+              <button class="btn btn-primary" type="submit">Save</button>
+            </div>
+          </div>
+        </form>
+
+        <form id="pwForm">
+          <div class="form-group">
+            <label>Change Password</label>
+            <div style="display:flex; gap:8px;">
+              <input id="newPw" class="input" type="password" placeholder="New password (min 6)" minlength="6" />
+              <button class="btn btn-ghost" type="submit">Update</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    `;
+
+    document.getElementById("signOutBtn").addEventListener("click", doSignOut);
+
+    document.getElementById("nameForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("displayNameInput").value.trim();
+      try {
+        await updateProfile(user, { displayName: name });
+        toast("✅ Name updated", "success");
+        setTimeout(() => render(user), 500);
+      } catch (err) { toast("❌ " + err.message, "error"); }
+    });
+
+    document.getElementById("pwForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pw = document.getElementById("newPw").value;
+      if (pw.length < 6) return toast("Password min 6 chars", "error");
+      try {
+        await updatePassword(user, pw);
+        toast("✅ Password updated", "success");
+        document.getElementById("newPw").value = "";
+      } catch (err) {
+        if (err.code === "auth/requires-recent-login") toast("Please sign in again", "error");
+        else toast("❌ " + err.message, "error");
+      }
+    });
+  }
+</script>
+</body>
+</html>
